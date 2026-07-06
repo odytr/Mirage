@@ -150,7 +150,3 @@ firewall-agent/ host iptables sidecar
 monitoring/     Prometheus and Grafana
 scripts/        demo traffic and helper scripts
 ```
-
-## License
-
-MIT. See [LICENSE](LICENSE).
