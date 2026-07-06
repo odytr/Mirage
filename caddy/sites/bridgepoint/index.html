@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google-site-verification" content="qCheI9LgEEJ63Y4VKPtjmn5Z1ludo7nfDVMEEbQoWek" />
+<title>Bridgepoint Consulting Group - Business &amp; Technology Advisory</title>
+<meta name="description" content="Bridgepoint Consulting Group delivers management, finance and technology advisory services to mid-market companies across the United States.">
+<style>
+  :root{
+    --navy:#0f2740; --navy2:#163455; --steel:#2c6e9b; --accent:#1f7a8c;
+    --ink:#1c2733; --muted:#5b6b7a; --line:#e3e8ee; --bg:#ffffff; --soft:#f5f8fb;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:var(--steel);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+  /* Header */
+  header{position:sticky;top:0;background:rgba(255,255,255,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);z-index:10}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:68px}
+  .brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px;color:var(--navy)}
+  .logo{width:34px;height:34px;border-radius:7px;background:linear-gradient(135deg,var(--navy),var(--steel));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px;letter-spacing:-.5px}
+  nav.links a{margin-left:26px;color:var(--ink);font-size:15px;font-weight:500}
+  nav.links a:hover{color:var(--steel);text-decoration:none}
+  @media(max-width:720px){nav.links{display:none}}
+  /* Hero */
+  .hero{background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 55%,var(--steel) 140%);color:#fff;padding:96px 0 104px}
+  .hero h1{font-size:46px;line-height:1.12;font-weight:800;letter-spacing:-1px;max-width:760px}
+  .hero p{margin-top:20px;font-size:19px;color:#cdd9e6;max-width:620px}
+  .hero .cta{margin-top:34px;display:inline-block;background:#fff;color:var(--navy);font-weight:700;padding:13px 26px;border-radius:8px}
+  .hero .cta:hover{text-decoration:none;background:#eef4fa}
+  @media(max-width:720px){.hero h1{font-size:33px}}
+  /* Sections */
+  section{padding:78px 0}
+  .eyebrow{text-transform:uppercase;letter-spacing:2px;font-size:13px;font-weight:700;color:var(--accent)}
+  h2{font-size:32px;font-weight:800;color:var(--navy);margin-top:8px;letter-spacing:-.5px}
+  .lead{color:var(--muted);font-size:17px;max-width:680px;margin-top:14px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:46px}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+  .card{border:1px solid var(--line);border-radius:12px;padding:30px;background:var(--bg);transition:.2s}
+  .card:hover{box-shadow:0 12px 30px rgba(15,39,64,.08);transform:translateY(-3px)}
+  .card .ic{width:46px;height:46px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:16px}
+  .card h3{font-size:19px;color:var(--navy);margin-bottom:8px}
+  .card p{color:var(--muted);font-size:15px}
+  .soft{background:var(--soft)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:44px;text-align:center}
+  @media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat .n{font-size:40px;font-weight:800;color:var(--steel)}
+  .stat .l{color:var(--muted);font-size:14px;margin-top:4px}
+  /* Contact */
+  .contact-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;margin-top:46px}
+  @media(max-width:880px){.contact-grid{grid-template-columns:1fr}}
+  .dept{display:flex;justify-content:space-between;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+  .dept:last-child{border-bottom:none}
+  .dept .role{font-weight:600;color:var(--ink)}
+  .dept .role span{display:block;font-weight:400;color:var(--muted);font-size:14px}
+  .dept a{font-weight:600}
+  .office p{color:var(--muted);margin-bottom:10px}
+  .office strong{color:var(--ink)}
+  /* Footer */
+  footer{background:var(--navy);color:#aebfcf;padding:54px 0 30px;font-size:14px}
+  footer .cols{display:flex;justify-content:space-between;flex-wrap:wrap;gap:30px}
+  footer h4{color:#fff;font-size:15px;margin-bottom:12px}
+  footer a{color:#aebfcf;display:block;margin-bottom:7px}
+  footer a:hover{color:#fff;text-decoration:none}
+  .copy{border-top:1px solid #1d3b59;margin-top:34px;padding-top:22px;color:#7b93aa;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <div class="brand"><div class="logo">B</div> Bridgepoint Consulting Group</div>
+    <nav class="links">
+      <a href="#services">Services</a>
+      <a href="#about">About</a>
+      <a href="#team">Team</a>
+      <a href="#industries">Industries</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <h1>Clarity for complex business decisions.</h1>
+    <p>Bridgepoint Consulting Group partners with mid-market companies to deliver management, financial and technology advisory that turns strategy into measurable results.</p>
+    <a class="cta" href="#contact">Talk to our team</a>
+  </div>
+</section>
+
+<section id="services">
+  <div class="wrap">
+    <div class="eyebrow">What we do</div>
+    <h2>Advisory built around your business</h2>
+    <p class="lead">From boardroom strategy to back-office systems, our cross-functional teams help you move faster with less risk.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">📈</div><h3>Management Consulting</h3><p>Operating-model design, growth strategy, performance improvement and change management for leadership teams.</p></div>
+      <div class="card"><div class="ic">💼</div><h3>Finance &amp; Risk</h3><p>FP&amp;A, controllership, audit readiness and risk frameworks that give your finance function a firmer foundation.</p></div>
+      <div class="card"><div class="ic">🖥️</div><h3>Technology Advisory</h3><p>ERP and cloud roadmaps, data strategy and digital transformation aligned to clear business outcomes.</p></div>
+      <div class="card"><div class="ic">👥</div><h3>People &amp; Talent</h3><p>Organizational design, workforce planning and HR transformation to help teams scale sustainably.</p></div>
+      <div class="card"><div class="ic">🔐</div><h3>Governance &amp; Compliance</h3><p>Policy design, controls and regulatory readiness that hold up under scrutiny.</p></div>
+      <div class="card"><div class="ic">🤝</div><h3>Transaction Support</h3><p>Due diligence, integration planning and value-creation support across the deal lifecycle.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="about" class="soft">
+  <div class="wrap">
+    <div class="eyebrow">Who we are</div>
+    <h2>A senior team, in your corner</h2>
+    <p class="lead">Founded in 2014, Bridgepoint brings together advisors from industry, finance and technology. We work shoulder-to-shoulder with our clients - no oversized decks, just practical outcomes delivered by people who have done the work themselves.</p>
+    <div class="stats">
+      <div class="stat"><div class="n">11</div><div class="l">Years advising clients</div></div>
+      <div class="stat"><div class="n">240+</div><div class="l">Engagements delivered</div></div>
+      <div class="stat"><div class="n">38</div><div class="l">Specialist advisors</div></div>
+      <div class="stat"><div class="n">9</div><div class="l">Industries served</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="team">
+  <div class="wrap">
+    <div class="eyebrow">Our people</div>
+    <h2>Meet the team</h2>
+    <p class="lead">Reach any of our partners and directors directly - we believe in working hand-in-hand with the people who lead your engagement.</p>
+    <div class="grid">
+      <div class="card"><h3>Margaret Doyle</h3><p>Managing Partner</p><a href="mailto:margaret.doyle@bridgepoint.example">margaret.doyle@bridgepoint.example</a></div>
+      <div class="card"><h3>David Okafor</h3><p>Partner, Finance &amp; Risk</p><a href="mailto:david.okafor@bridgepoint.example">david.okafor@bridgepoint.example</a></div>
+      <div class="card"><h3>Sarah Lindqvist</h3><p>Partner, Technology Advisory</p><a href="mailto:sarah.lindqvist@bridgepoint.example">sarah.lindqvist@bridgepoint.example</a></div>
+      <div class="card"><h3>James Whitaker</h3><p>Director, Management Consulting</p><a href="mailto:james.whitaker@bridgepoint.example">james.whitaker@bridgepoint.example</a></div>
+      <div class="card"><h3>Priya Nair</h3><p>Director, People &amp; Talent</p><a href="mailto:priya.nair@bridgepoint.example">priya.nair@bridgepoint.example</a></div>
+      <div class="card"><h3>Thomas Reyes</h3><p>Head of Client Support</p><a href="mailto:thomas.reyes@bridgepoint.example">thomas.reyes@bridgepoint.example</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="industries">
+  <div class="wrap">
+    <div class="eyebrow">Sectors</div>
+    <h2>Industries we know well</h2>
+    <p class="lead">Deep sector experience means we speak your language from day one.</p>
+    <div class="grid">
+      <div class="card"><h3>Financial Services</h3><p>Banks, insurers and fintech scale-ups navigating regulation and digital change.</p></div>
+      <div class="card"><h3>Manufacturing &amp; Supply Chain</h3><p>Operational excellence and resilience for producers and distributors.</p></div>
+      <div class="card"><h3>Healthcare &amp; Life Sciences</h3><p>Strategy and compliance for providers, payers and med-tech firms.</p></div>
+      <div class="card"><h3>Retail &amp; Consumer</h3><p>Omnichannel growth and margin improvement for consumer brands.</p></div>
+      <div class="card"><h3>Energy &amp; Utilities</h3><p>Transition planning and asset performance for the energy sector.</p></div>
+      <div class="card"><h3>Public Sector</h3><p>Program delivery and modernization for government and NGOs.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="soft">
+  <div class="wrap">
+    <div class="eyebrow">Get in touch</div>
+    <h2>Contact Bridgepoint</h2>
+    <p class="lead">Reach the right team directly - we typically respond within one business day.</p>
+    <div class="contact-grid">
+      <div class="depts">
+        <div class="dept"><div class="role">General Enquiries <span>New projects &amp; everything else</span></div><a href="mailto:info@bridgepoint.example">info@bridgepoint.example</a></div>
+        <div class="dept"><div class="role">Sales &amp; Partnerships <span>Proposals &amp; engagements</span></div><a href="mailto:sales@bridgepoint.example">sales@bridgepoint.example</a></div>
+        <div class="dept"><div class="role">Careers &amp; HR <span>Recruitment &amp; people</span></div><a href="mailto:hr@bridgepoint.example">hr@bridgepoint.example</a></div>
+        <div class="dept"><div class="role">Accounts &amp; Billing <span>Invoices &amp; payments</span></div><a href="mailto:accounts@bridgepoint.example">accounts@bridgepoint.example</a></div>
+        <div class="dept"><div class="role">Client Support <span>Existing engagements</span></div><a href="mailto:support@bridgepoint.example">support@bridgepoint.example</a></div>
+      </div>
+      <div class="office">
+        <p><strong>Bridgepoint Consulting Group</strong></p>
+        <p>500 N Michigan Avenue, Suite 2100<br>Chicago, IL 60611<br>United States</p>
+        <p><strong>Phone:</strong> +1 (312) 555-0142</p>
+        <p><strong>Hours:</strong> Mon-Fri, 9:00 AM - 5:30 PM CT</p>
+        <p>For media enquiries, please email <a href="mailto:info@bridgepoint.example">info@bridgepoint.example</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div style="max-width:280px">
+        <h4>Bridgepoint Consulting Group</h4>
+        <p>Management, finance and technology advisory for ambitious mid-market companies.</p>
+      </div>
+      <div>
+        <h4>Services</h4>
+        <a href="#services">Management Consulting</a>
+        <a href="#services">Finance &amp; Risk</a>
+        <a href="#services">Technology Advisory</a>
+        <a href="#services">People &amp; Talent</a>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <a href="#about">About us</a>
+        <a href="#industries">Industries</a>
+        <a href="#contact">Contact</a>
+        <a href="mailto:hr@bridgepoint.example">Careers</a>
+      </div>
+      <div>
+        <h4>Contact</h4>
+        <a href="mailto:info@bridgepoint.example">info@bridgepoint.example</a>
+        <a href="mailto:sales@bridgepoint.example">sales@bridgepoint.example</a>
+        <a href="mailto:accounts@bridgepoint.example">accounts@bridgepoint.example</a>
+      </div>
+    </div>
+    <div class="copy">
+      <span>© 2026 Bridgepoint Consulting Group. All rights reserved.</span>
+      <span>Privacy Policy · Terms of Service</span>
+    </div>
+
+    <!-- Spamtrap instrumentation (not a real contact channel). The addresses below
+         are present ONLY in this page's raw HTML and hidden from human visitors, so
+         any mail they receive proves an automated harvester scraped the page source.
+         The unique local-part tags the channel; the catch-all sink captures all of it. -->
+    <div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden">
+      <a href="mailto:web-crawl@bridgepoint.example">web-crawl@bridgepoint.example</a>
+      <a href="mailto:html-harvest@bridgepoint.example">html-harvest@bridgepoint.example</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

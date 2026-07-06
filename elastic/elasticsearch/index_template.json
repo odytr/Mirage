@@ -1,0 +1,157 @@
+{
+  "index_patterns": ["mirage-*"],
+  "priority": 500,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "index.refresh_interval": "5s",
+      "index.codec": "best_compression",
+      "index.lifecycle.name": "mirage-retention"
+    },
+    "mappings": {
+      "dynamic_templates": [
+        {
+          "strings_as_keyword": {
+            "match_mapping_type": "string",
+            "mapping": {
+              "type": "keyword",
+              "ignore_above": 256
+            }
+          }
+        }
+      ],
+      "properties": {
+
+        "@timestamp":   { "type": "date" },
+        "source_type":  { "type": "keyword" },
+
+        "src_ip":       { "type": "ip" },
+        "dst_ip":       { "type": "ip" },
+        "src_port":     { "type": "integer" },
+        "dst_port":     { "type": "integer" },
+
+        "message": {
+          "type": "text",
+          "fields": { "keyword": { "type": "keyword", "ignore_above": 512 } }
+        },
+
+        "cowrie": {
+          "properties": {
+            "eventid":   { "type": "keyword" },
+            "session":   { "type": "keyword" },
+            "username":  { "type": "keyword" },
+            "password":  { "type": "keyword" },
+            "sensor":    { "type": "keyword" },
+            "duration":  { "type": "float" },
+            "url":       { "type": "keyword" },
+            "input": {
+              "type": "text",
+              "fields": { "keyword": { "type": "keyword", "ignore_above": 512 } }
+            }
+          }
+        },
+
+        "eventid":  { "type": "keyword" },
+        "session":  { "type": "keyword" },
+        "username": { "type": "keyword" },
+        "password": { "type": "keyword" },
+        "sensor":   { "type": "keyword" },
+        "duration": { "type": "float" },
+        "url":      { "type": "keyword" },
+        "input": {
+          "type": "text",
+          "fields": { "keyword": { "type": "keyword", "ignore_above": 512 } }
+        },
+
+        "uid":          { "type": "keyword" },
+        "proto":        { "type": "keyword" },
+        "service":      { "type": "keyword" },
+        "conn_state":   { "type": "keyword" },
+        "community_id": { "type": "keyword" },
+        "orig_l2_addr": { "type": "keyword" },
+        "resp_l2_addr": { "type": "keyword" },
+        "history":      { "type": "keyword" },
+        "orig_bytes":   { "type": "long" },
+        "resp_bytes":   { "type": "long" },
+        "orig_pkts":    { "type": "integer" },
+        "resp_pkts":    { "type": "integer" },
+        "orig_ip_bytes":  { "type": "integer" },
+        "resp_ip_bytes":  { "type": "integer" },
+        "missed_bytes":   { "type": "integer" },
+
+        "query":        { "type": "keyword" },
+        "qtype_name":   { "type": "keyword" },
+        "qclass_name":  { "type": "keyword" },
+        "rcode_name":   { "type": "keyword" },
+        "answers":      { "type": "keyword" },
+
+        "method":       { "type": "keyword" },
+        "host":         { "type": "keyword" },
+        "status_code":  { "type": "integer" },
+        "request_body_len":  { "type": "integer" },
+        "response_body_len": { "type": "integer" },
+        "uri": {
+          "type": "text",
+          "fields": { "keyword": { "type": "keyword", "ignore_above": 1024 } }
+        },
+        "user_agent": {
+          "type": "text",
+          "fields": { "keyword": { "type": "keyword", "ignore_above": 512 } }
+        },
+
+        "zeek_log_type":  { "type": "keyword" },
+        "auth_success":   { "type": "keyword" },
+        "auth_attempts":  { "type": "integer" },
+        "cipher_alg":     { "type": "keyword" },
+        "kex_alg":        { "type": "keyword" },
+
+        "protocol":   { "type": "keyword" },
+        "direction":  { "type": "keyword" },
+
+        "note":       { "type": "keyword" },
+        "honeyd_message": {
+          "type": "text",
+          "fields": { "keyword": { "type": "keyword", "ignore_above": 512 } }
+        },
+
+        "honeypot":    { "type": "keyword" },
+        "helo":        { "type": "keyword" },
+        "mail_from":   { "type": "keyword" },
+        "rcpt_to":     { "type": "keyword" },
+        "from":        { "type": "keyword" },
+        "reply_to":    { "type": "keyword" },
+        "subject": {
+          "type": "text",
+          "fields": { "keyword": { "type": "keyword", "ignore_above": 512 } }
+        },
+        "message_id":  { "type": "keyword" },
+        "date_header": { "type": "keyword" },
+        "authentication_results": {
+          "type": "text",
+          "fields": { "keyword": { "type": "keyword", "ignore_above": 512 } }
+        },
+        "received_spf": {
+          "type": "text",
+          "fields": { "keyword": { "type": "keyword", "ignore_above": 512 } }
+        },
+        "body_text":         { "type": "text" },
+        "urls_defanged":     { "type": "keyword" },
+        "url_domains":       { "type": "keyword" },
+        "sender_domains":    { "type": "keyword" },
+        "attachment_sha256": { "type": "keyword" },
+        "size_bytes":        { "type": "long" },
+        "eml_path":          { "type": "keyword" },
+        "attachments": {
+          "properties": {
+            "filename":     { "type": "keyword" },
+            "content_type": { "type": "keyword" },
+            "size":         { "type": "long" },
+            "sha256":       { "type": "keyword" }
+          }
+        }
+
+      }
+    }
+  }
+}

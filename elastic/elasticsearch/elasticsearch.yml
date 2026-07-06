@@ -1,0 +1,23 @@
+# Elasticsearch configuration - Mirage Platform
+
+cluster.name: mirage-cluster
+node.name: mirage-node-01
+
+# Data & logs
+path.data: /usr/share/elasticsearch/data
+path.logs: /usr/share/elasticsearch/logs
+
+# Network - listen on all interfaces inside the container
+network.host: 0.0.0.0
+http.port: 9200
+
+# Single-node cluster (set via env: discovery.type=single-node)
+
+# Snapshot repository - bind-mounted from host /opt/mirage/es-snapshots
+path.repo: ["/opt/es-snapshots"]
+
+# Security - xpack enabled, SSL disabled (internal network only)
+xpack.security.enabled: true
+xpack.security.enrollment.enabled: false
+xpack.security.http.ssl.enabled: false
+xpack.security.transport.ssl.enabled: false

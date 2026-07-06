@@ -1,0 +1,4 @@
+Jan 15 04:00:01 prod-web-01 cron[987]: (CRON) INFO (pidfile fd = 3)
+Jan 15 04:17:02 prod-web-01 systemd[1]: Starting Daily apt download activities...
+Jan 15 04:17:04 prod-web-01 systemd[1]: Finished Daily apt download activities.
+Jan 15 08:00:01 prod-web-01 cron[987]: (root) CMD (/usr/local/bin/backup.sh)

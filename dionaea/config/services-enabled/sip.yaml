@@ -1,0 +1,25 @@
+# SIP - Session Initiation Protocol (UDP/TCP port 5060)
+# Targeted by VoIP toll fraud bots that scan for open SIP endpoints and
+# attempt to place calls via compromised servers. Captures REGISTER and
+# INVITE floods. RTP streams are dumped as bistream and pcap for analysis.
+
+- name: sip
+  config:
+    udp_ports:
+      - 5060
+    tcp_ports:
+      - 5060
+    users: "var/lib/dionaea/sip/accounts.sqlite"
+    rtp:
+      enable: true
+      modes:
+        - bistream
+        - pcap
+      pcap:
+        path: "var/lib/dionaea/sip/rtp/{personality}/%Y-%m-%d/"
+        filename: "%H:%M:%S_{remote_host}_{remote_port}_in.pcap"
+    personalities:
+      default:
+        domain: "prod-web-01"
+        name: "Asterisk PBX"
+        personality: "generic"

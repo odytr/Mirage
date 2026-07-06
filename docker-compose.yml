@@ -1,0 +1,800 @@
+# Mirage Platform - Docker Compose
+# Network topology:
+#   mirage-honeypot-net  (172.20.0.0/24) - honeypots only, no route to elk/mgmt nets
+#   mirage-elk-net       (172.21.0.0/24) - ELK stack + services that read/write data
+#   mirage-management-net(172.22.0.0/24) - portal, AI engine, enrichment
+
+# Networks
+networks:
+  mirage-honeypot-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+          gateway: 172.20.0.1
+
+  mirage-elk-net:
+    driver: bridge
+    internal: true          # no outbound internet from elk-net
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24
+
+  mirage-management-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.22.0.0/24
+
+
+# Volumes
+volumes:
+  cowrie-logs:
+    name: mirage-cowrie-logs
+  cowrie-downloads:
+    name: mirage-cowrie-downloads
+  cowrie-ttylogs:
+    name: mirage-cowrie-ttylogs
+  cowrie-ssh-keys:
+    name: mirage-cowrie-ssh-keys
+  dionaea-logs:
+  dionaea-binaries:
+  honeyd-logs:
+    name: mirage-honeyd-logs
+  mail-logs:
+    name: mirage-mail-logs
+  filebeat-data:
+    name: mirage-filebeat-data   # persistent registry - survives container recreation
+                                  # so filebeat never re-reads all logs from scratch
+  suricata-logs:
+  suricata-rules:
+  zeek-logs:
+  prometheus-data:
+  grafana-data:
+  caddy_data:
+  caddy_config:
+
+# Services
+services:
+
+  # HONEYPOTS - mirage-honeypot-net only
+
+  cowrie:
+    image: cowrie/cowrie:latest
+    container_name: mirage-cowrie
+
+    # Load all secrets from .env - never hardcode API keys in compose files
+    env_file: .env
+
+    environment:
+      # Tell Cowrie where to find its config inside the container.
+      # The bind mount below maps ./cowrie/config → /cowrie/etc inside the container.
+      COWRIE_CFG: /cowrie/cowrie-git/etc/cowrie.cfg
+
+    ports:
+      # Map host port 22 → Cowrie's internal listener (port 2222).
+      # UFW must allow port 22 from any.
+      # Admin SSH runs on port 2222 - port 22 is reserved for the honeypot.
+      - "22:2222"
+      # Telnet - targeted by Mirai-family IoT botnets
+      - "23:2223"
+
+    volumes:
+      # Config files (cowrie.cfg, userdb.txt) - read-only mount
+      - ./cowrie/config/cowrie.cfg:/cowrie/cowrie-git/etc/cowrie.cfg:ro
+      - ./cowrie/config/userdb.txt:/cowrie/cowrie-git/etc/userdb.txt:ro
+
+      # Patched wget command - fixes AttributeError on error.ConnectingDone (renamed to ConnectionDone in modern Twisted)
+      - ./cowrie/patches/wget.py:/cowrie/cowrie-git/src/cowrie/commands/wget.py:ro
+
+      # Fake filesystem and command responses - read-only; rebuilt by setup_honeyfs.sh
+      - ./cowrie/honeyfs:/cowrie/cowrie-git/var/lib/cowrie/honeyfs:ro
+      - ./cowrie/txtcmds:/cowrie/cowrie-git/var/lib/cowrie/txtcmds:ro
+
+      # Writable volumes - data that Cowrie generates at runtime
+      # Named volumes survive container removal; use `docker volume ls` to inspect.
+      - cowrie-logs:/cowrie/var/log/cowrie          # JSON event logs (Filebeat reads this)
+      - cowrie-downloads:/cowrie/var/lib/cowrie/downloads  # Malware binaries captured
+      - cowrie-ttylogs:/cowrie/var/lib/cowrie/ttylogs      # Terminal session recordings
+      - cowrie-ssh-keys:/cowrie/var/lib/cowrie             # Persistent SSH host keys
+
+    networks:
+      # Honeypot network only - isolated from ELK and management
+      - mirage-honeypot-net
+
+    restart: always
+
+    healthcheck:
+      # The cowrie image has no shell utilities (no nc, sh, or mkdir).
+      # Python is the only available runtime -- open a TCP socket to verify port 2222.
+      test: ["CMD", "python3", "-c", "import socket,sys; s=socket.socket(); s.settimeout(3); sys.exit(0 if s.connect_ex(('127.0.0.1',2222))==0 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+    # Cowrie does not need any Linux capabilities - drop all for security
+    cap_drop:
+      - ALL
+
+    # Read-only root filesystem - Cowrie writes only to its named volumes
+    # Disable if Cowrie build image requires writing elsewhere (check logs)
+    # read_only: true   ← uncomment after verifying no writes to container root
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  dionaea:
+    image: dinotools/dionaea:latest
+    container_name: mirage-dionaea
+    restart: always
+    networks:
+      - mirage-honeypot-net
+    ports:
+      - "21:21"       # FTP
+      # 80/443 intentionally omitted - Caddy owns these in production for TLS.
+      # Dionaea still captures HTTP/HTTPS internally; Caddy could route to it if needed.
+      - "445:445"     # SMB
+      - "3306:3306"   # MySQL
+      - "5060:5060/udp"  # SIP (VoIP toll-fraud bots)
+      - "5060:5060/tcp"  # SIP TCP
+      # 3389 (RDP) and 5900 (VNC) - planned for a future release via separate services
+    volumes:
+      - ./dionaea/config:/opt/dionaea/etc/dionaea:ro
+      - dionaea-logs:/opt/dionaea/var/log/dionaea
+      - dionaea-binaries:/opt/dionaea/var/lib/dionaea
+    environment:
+      - TZ=${TZ}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  honeyd:
+    build: ./honeyd
+    image: mirage/honeyd:latest
+    container_name: mirage-honeyd
+    restart: always
+    # Override the baked-in entrypoint with startup.sh from the config volume.
+    # startup.sh handles three things the image is missing:
+    #   1. Generates a honeyd-compatible nmap-os-db (strips | alternation that
+    #      the honeyd 1.6c parser rejects from modern nmap fingerprint files)
+    #   2. Creates stub data files (xprobe2.conf, nmap.assoc, pf.os)
+    #   3. chmod 777 /var/log/honeyd so honeyd can write logs after dropping
+    #      privileges to uid 65534 (nobody)
+    entrypoint: ["/bin/sh", "/etc/honeyd/startup.sh"]
+    networks:
+      mirage-honeypot-net:
+        # Fixed IP keeps .50-.54 virtual aliases well away from the container IP.
+        # Docker assigns from the top of the subnet by default; pinning at .10
+        # makes the separation explicit.
+        ipv4_address: 172.20.0.10
+    volumes:
+      - ./honeyd/config:/etc/honeyd:ro
+      - honeyd-logs:/var/log/honeyd
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - TZ=${TZ}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Accept-only SMTP sink (email honeypot / spamtrap). Receives unsolicited mail
+  # addressed to TRAP_DOMAINS, writes raw .eml + attachments + parsed NDJSON. It
+  # NEVER delivers, forwards, or relays - the only outputs are files on the
+  # mail-logs volume, which filebeat tails. Lives on the honeypot net like the
+  # other honeypots; relay-incapability is enforced in code (no outbound SMTP).
+  smtp-sink:
+    build: ./smtp-sink
+    image: mirage/smtp-sink:latest
+    container_name: mirage-smtp-sink
+    restart: unless-stopped
+    ports:
+      - "25:25"            # public inbound mail
+    networks:
+      - mirage-honeypot-net
+    environment:
+      - SMTP_PORT=25
+      - DATA_DIR=/data
+      - TRAP_DOMAINS=${TRAP_DOMAINS:-bridgepoint.example}
+      - SMTP_HOSTNAME=${SMTP_HOSTNAME:-mail.bridgepoint.example}
+      - TZ=${TZ}
+    volumes:
+      - mail-logs:/data
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # One-shot container that runs on the HOST network namespace to add iptables
+  # DNAT rules forwarding non-conflicting ports to Honeyd's virtual IPs.
+  # Exits immediately after applying rules. restart:no prevents re-runs.
+  honeyd-expose:
+    image: alpine
+    container_name: mirage-honeyd-expose
+    network_mode: host
+    privileged: true
+    restart: "no"
+    command: sh -c "apk add --no-cache iptables ethtool -q && sh /expose.sh"
+    volumes:
+      - ./honeyd/expose.sh:/expose.sh:ro
+    depends_on:
+      - honeyd
+
+  # Zeek needs raw packet access - host networking only.
+  # Logs are written to the zeek-logs volume and shipped by Filebeat.
+  # The image has no entrypoint (cmd=bash) so we supply the full startup command.
+  zeek:
+    image: zeek/zeek:latest
+    container_name: mirage-zeek
+    restart: always
+    network_mode: host
+    volumes:
+      - ./zeek/config:/usr/local/zeek/etc:ro
+      - zeek-logs:/usr/local/zeek/logs
+      # PCAP output bind-mounted to host so files survive container removal.
+      - ${PCAP_PATH:-/opt/mirage/pcaps}:/pcaps
+    environment:
+      - TZ=${TZ}
+      # Interface Zeek sniffs. Must match the host NIC facing the internet.
+      # Override in .env: ZEEK_IFACE=eth0
+      - ZEEK_IFACE=${ZEEK_IFACE:-ens33}
+    # rotate.sh writes capture-YYYY-MM-DD.pcap and restarts Zeek at midnight
+    # so each day gets its own file.  sh (not exec) is intentional - the loop
+    # must survive Zeek exits so rotation keeps working.
+    command: 'sh /usr/local/zeek/etc/rotate.sh'
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Suricata IDS - signature-based detection alongside Zeek.
+  # Runs with network_mode: host and CAP_NET_RAW to capture on the same interface
+  # as Zeek. Writes EVE JSON alerts to suricata-logs volume; Filebeat ships them
+  # to Elasticsearch under mirage-suricata-YYYY.MM.dd.
+  # Rules are fetched from Emerging Threats Open at container startup.
+  suricata:
+    build: ./suricata
+    image: mirage/suricata:latest
+    container_name: mirage-suricata
+    restart: always
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_NICE
+    volumes:
+      - ./suricata/config/suricata.yaml:/etc/suricata/suricata.yaml:ro
+      - suricata-logs:/var/log/suricata
+      - suricata-rules:/var/lib/suricata
+    environment:
+      - TZ=${TZ}
+      - SURICATA_IFACE=${ZEEK_IFACE:-ens33}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ELK STACK - mirage-elk-net (internal, no outbound internet)
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    container_name: mirage-elasticsearch
+    restart: always
+    networks:
+      - mirage-elk-net
+    volumes:
+      # Bind mount on host so ES data survives container removal and image rebuilds.
+      # Override ES_DATA_PATH in .env (e.g. /mnt/HC_Volume_<id>/es-data on Hetzner).
+      - ${ES_DATA_PATH:-/opt/mirage/es-data}:/usr/share/elasticsearch/data
+      - ./elastic/elasticsearch/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml:ro
+      - /opt/mirage/es-snapshots:/opt/es-snapshots
+    environment:
+      - discovery.type=single-node
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - xpack.security.enabled=true
+      - xpack.security.http.ssl.enabled=false
+      # Heap: half of available RAM, max 4 GB. 2g works for the Hetzner CX43 (16 GB).
+      - ES_JAVA_OPTS=-Xms2g -Xmx2g
+      - TZ=${TZ}
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    deploy:
+      resources:
+        limits:
+          memory: 8g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -u \"elastic:${ELASTIC_PASSWORD}\" http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      # 2-4 GB heap takes ~100 s to initialise; first counted check fires after ES is ready.
+      start_period: 120s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "2"
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:${ELASTIC_VERSION}
+    container_name: mirage-logstash
+    restart: always
+    networks:
+      - mirage-elk-net
+    volumes:
+      - ./elastic/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+      - ./elastic/logstash/pipeline:/usr/share/logstash/pipeline:ro
+    environment:
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - TZ=${TZ}
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${ELASTIC_VERSION}
+    container_name: mirage-kibana
+    restart: always
+    networks:
+      - mirage-elk-net
+      - mirage-management-net     # exposed to portal for dashboard embedding
+    ports:
+      - "127.0.0.1:5601:5601"    # bound to loopback - access via portal or SSH tunnel
+    volumes:
+      - ./elastic/kibana/kibana.yml:/usr/share/kibana/config/kibana.yml:ro
+      - ./elastic/kibana/dashboards:/usr/share/kibana/dashboards:ro
+    environment:
+      - KIBANA_PASSWORD=${KIBANA_PASSWORD}
+      - TZ=${TZ}
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Filebeat ships logs from honeypot log volumes → Elasticsearch.
+  # Only on elk-net; reads honeypot volumes via Docker volume mounts (not network).
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:${ELASTIC_VERSION}
+    container_name: mirage-filebeat
+    restart: always
+    user: root                   # required to read log files
+    # --strict.perms=false: filebeat refuses to start if the config file is not
+    # owned by root (uid=0). Bind-mounted files inherit host ownership (uid=1000
+    # on this machine), so we disable the ownership check. The file itself is
+    # read-only on a private network - the risk is acceptable.
+    command: filebeat -e --strict.perms=false
+    networks:
+      - mirage-elk-net
+    volumes:
+      - ./elastic/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - filebeat-data:/usr/share/filebeat/data   # persistent registry
+      - cowrie-logs:/logs/cowrie:ro
+      - dionaea-logs:/logs/dionaea:ro
+      - honeyd-logs:/logs/honeyd:ro
+      - mail-logs:/logs/mail:ro
+      - zeek-logs:/logs/zeek:ro
+      - suricata-logs:/logs/suricata:ro
+    environment:
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - TZ=${TZ}
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # MANAGEMENT - mirage-management-net + mirage-elk-net (for data access)
+
+  enrichment:
+    build: ./enrichment
+    image: mirage/enrichment:latest
+    container_name: mirage-enrichment
+    restart: unless-stopped
+    profiles: [intelligence]
+    networks:
+      - mirage-management-net
+      - mirage-elk-net
+    environment:
+      - VIRUSTOTAL_API_KEY=${VIRUSTOTAL_API_KEY}
+      - VIRUSTOTAL_API_KEY1=${VIRUSTOTAL_API_KEY1:-}
+      - VIRUSTOTAL_API_KEY2=${VIRUSTOTAL_API_KEY2:-}
+      - ABUSEIPDB_API_KEY=${ABUSEIPDB_API_KEY}
+      - ABUSEIPDB_API_KEY1=${ABUSEIPDB_API_KEY1:-}
+      - ABUSEIPDB_API_KEY2=${ABUSEIPDB_API_KEY2:-}
+      - SHODAN_API_KEY=${SHODAN_API_KEY}
+      - OTX_API_KEY=${OTX_API_KEY}
+      - GREYNOISE_API_KEY=${GREYNOISE_API_KEY}
+      - IPINFO_API_KEY=${IPINFO_API_KEY}
+      - MB_AUTH_KEY=${MB_AUTH_KEY:-}
+      - METADEFENDER=${METADEFENDER:-}
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL}
+      - TZ=${TZ}
+    volumes:
+      - dionaea-binaries:/binaries:ro  # malware watcher reads captured Dionaea files
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    # Fails when the worker heartbeat file goes stale - catches a hung API
+    # call that would otherwise show "Up" forever while processing nothing.
+    # Threshold 3600s: one 300s poll cycle + a slow rate-limited batch.
+    healthcheck:
+      test: ["CMD-SHELL", "test $$(($$(date +%s) - $$(stat -c %Y /tmp/worker.heartbeat 2>/dev/null || echo 0))) -lt 3600"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 600s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  ai-engine:
+    build: ./ai-engine
+    image: mirage/ai-engine:latest
+    container_name: mirage-ai-engine
+    restart: unless-stopped
+    profiles: [intelligence]
+    networks:
+      - mirage-management-net
+      - mirage-elk-net
+    environment:
+      - LLM_PROVIDER=${LLM_PROVIDER:-groq}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GROQ_API_KEY1=${GROQ_API_KEY1:-}
+      - GROQ_API_KEY2=${GROQ_API_KEY2:-}
+      - GROQ_MODEL=${GROQ_MODEL:-llama-3.3-70b-versatile}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - TZ=${TZ}
+      # Analysis tuning - all have sensible defaults in config.py
+      - ANALYSIS_INTERVAL_SECONDS=${ANALYSIS_INTERVAL_SECONDS:-3600}
+      - ANALYSIS_LOOKBACK_HOURS=${ANALYSIS_LOOKBACK_HOURS:-6}
+      - HIGH_THREAT_THRESHOLD=${HIGH_THREAT_THRESHOLD:-60}
+      - IP_BATCH_SIZE=${IP_BATCH_SIZE:-8}
+      - MIN_GROUP_SIZE=${MIN_GROUP_SIZE:-3}
+      - DAILY_CALL_BUDGET=${DAILY_CALL_BUDGET:-100}
+      - SIGMA_ENABLED=${SIGMA_ENABLED:-false}
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL}
+      - DISCORD_MIRAGE_DAILY=${DISCORD_MIRAGE_DAILY:-}
+      - ALERT_EMAIL=${ALERT_EMAIL}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    # Fails when the worker heartbeat file goes stale - catches a hung LLM
+    # call that would otherwise show "Up" forever while processing nothing.
+    # The loop beats every narrative-poll tick; 7200s covers the longest
+    # report+analysis+clustering cycle between beats.
+    healthcheck:
+      test: ["CMD-SHELL", "test $$(($$(date +%s) - $$(stat -c %Y /tmp/worker.heartbeat 2>/dev/null || echo 0))) -lt 7200"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 600s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  portal-backend:
+    build: ./portal/backend
+    image: mirage/portal-backend:latest
+    container_name: mirage-portal-backend
+    restart: always
+    profiles: [intelligence]
+    networks:
+      - mirage-management-net
+      - mirage-elk-net
+    ports:
+      - "127.0.0.1:8000:8000"   # bound to loopback - access via SSH tunnel or portal frontend
+    environment:
+      - PORTAL_USERNAME=${PORTAL_USERNAME:-admin}
+      - PORTAL_PASSWORD=${PORTAL_PASSWORD}
+      - ANALYST_1_USERNAME=${ANALYST_1_USERNAME:-}
+      - ANALYST_1_PASSWORD=${ANALYST_1_PASSWORD:-}
+      - ANALYST_2_USERNAME=${ANALYST_2_USERNAME:-}
+      - ANALYST_2_PASSWORD=${ANALYST_2_PASSWORD:-}
+      - ANALYST_3_USERNAME=${ANALYST_3_USERNAME:-}
+      - ANALYST_3_PASSWORD=${ANALYST_3_PASSWORD:-}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_ALGORITHM=${JWT_ALGORITHM:-HS256}
+      - JWT_EXPIRE_MINUTES=${JWT_EXPIRE_MINUTES:-480}
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL}
+      - ALERT_EMAIL=${ALERT_EMAIL}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
+      - KIBANA_EXTERNAL_URL=${KIBANA_EXTERNAL_URL:-http://127.0.0.1:5601}
+      - ENABLE_DOCS=${ENABLE_DOCS:-false}
+      - FIREWALL_AGENT_URL=http://firewall-agent:8765
+      - FIREWALL_AGENT_TOKEN=${FIREWALL_AGENT_TOKEN}
+      - DOMAIN=${DOMAIN:-localhost}
+      - USERS_DB_PATH=/data/users.db
+      - BOOTSTRAP_ADMIN_IP_ALLOWLIST=${BOOTSTRAP_ADMIN_IP_ALLOWLIST:-}
+      - TZ=${TZ}
+      # AI engine keys - used by session analysis endpoint
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_API_KEY1=${GROQ_API_KEY1:-}
+      - GROQ_API_KEY2=${GROQ_API_KEY2:-}
+      - GROQ_MODEL=${GROQ_MODEL:-llama-3.3-70b-versatile}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_API_KEY2=${GEMINI_API_KEY2:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
+      # Enrichment API keys - used by the admin API health check endpoint
+      - VIRUSTOTAL_API_KEY=${VIRUSTOTAL_API_KEY:-}
+      - VIRUSTOTAL_API_KEY1=${VIRUSTOTAL_API_KEY1:-}
+      - VIRUSTOTAL_API_KEY2=${VIRUSTOTAL_API_KEY2:-}
+      - ABUSEIPDB_API_KEY=${ABUSEIPDB_API_KEY:-}
+      - ABUSEIPDB_API_KEY1=${ABUSEIPDB_API_KEY1:-}
+      - ABUSEIPDB_API_KEY2=${ABUSEIPDB_API_KEY2:-}
+      - SHODAN_API_KEY=${SHODAN_API_KEY:-}
+      - OTX_API_KEY=${OTX_API_KEY:-}
+      - GREYNOISE_API_KEY=${GREYNOISE_API_KEY:-}
+      - IPINFO_API_KEY=${IPINFO_API_KEY:-}
+      - MB_AUTH_KEY=${MB_AUTH_KEY:-}
+      - METADEFENDER=${METADEFENDER:-}
+    extra_hosts:
+      - "firewall-agent:host-gateway"
+    volumes:
+      # Read PCAPs from the same host path Zeek writes to.
+      - ${PCAP_PATH:-/opt/mirage/pcaps}:/pcaps
+      # SQLite-backed user store. Survives container rebuilds.
+      - ${PORTAL_DATA_PATH:-/opt/mirage/portal-data}:/data
+      # Share the offline GeoLite2-City mmdb with the enrichment service so
+      # the attack-map endpoint can resolve country for brand-new attacker
+      # IPs that the 5-min enrichment cycle hasn't reached yet.
+      - ./enrichment/geoip:/app/geoip:ro
+      # Read-only access to the spamtrap's raw .eml store so the mail router can
+      # serve per-message .eml downloads (sink writes here as /data/eml/...).
+      - mail-logs:/maildata:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python3", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Firewall agent - privileged sidecar that manages iptables rules on the HOST.
+  # Runs with network_mode: host so iptables changes affect the host network stack.
+  # Only the portal-backend communicates with it (via host-gateway).
+  firewall-agent:
+    build: ./firewall-agent
+    image: mirage/firewall-agent:latest
+    container_name: mirage-firewall-agent
+    restart: unless-stopped
+    profiles: [intelligence]
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./caddy/Caddyfile:/caddy/Caddyfile:rw
+    environment:
+      - FIREWALL_AGENT_PORT=8765
+      - FIREWALL_AGENT_TOKEN=${FIREWALL_AGENT_TOKEN}
+      - CADDYFILE_PATH=/caddy/Caddyfile
+      - TZ=${TZ}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  # Monitoring
+  # Start with: docker compose --profile monitoring up -d
+
+  elasticsearch-exporter:
+    image: quay.io/prometheusio/elasticsearch-exporter:v1.7.0
+    container_name: mirage-es-exporter
+    restart: unless-stopped
+    profiles: [monitoring]
+    networks:
+      - mirage-elk-net
+      - mirage-management-net
+    command:
+      - "--es.uri=http://elastic:${ELASTIC_PASSWORD}@elasticsearch:9200"
+      - "--es.all"
+      - "--es.cluster_settings"
+      - "--es.indices"
+      - "--es.shards"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  prometheus:
+    image: prom/prometheus:v2.52.0
+    container_name: mirage-prometheus
+    restart: unless-stopped
+    profiles: [monitoring]
+    networks:
+      - mirage-management-net
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+      - "--web.enable-lifecycle"
+    environment:
+      - TZ=${TZ}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    container_name: mirage-grafana
+    restart: unless-stopped
+    profiles: [monitoring]
+    networks:
+      - mirage-management-net
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-changeme}
+      - GF_SERVER_ROOT_URL=http://localhost:3000
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - TZ=${TZ}
+    depends_on:
+      - prometheus
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  portal-frontend:
+    build: ./portal/frontend
+    image: mirage/portal-frontend:latest
+    container_name: mirage-portal-frontend
+    restart: unless-stopped
+    profiles: [intelligence]
+    networks:
+      - mirage-management-net
+    ports:
+      - "127.0.0.1:8080:80"     # bound to loopback - proxy via nginx/caddy if needed
+    environment:
+      - TZ=${TZ}
+    depends_on:
+      - portal-backend
+    healthcheck:
+      # Use /bin/sh + printf to open a TCP connection - no wget/curl needed in nginx:alpine
+      test: ["CMD-SHELL", "printf 'GET / HTTP/1.0\\r\\n\\r\\n' | nc -w2 127.0.0.1 80 | grep -q '200 OK'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Decoy
+  # Public-facing fake VPN portal ("Nexus Secure Access") served at https://example.com.
+  # Captures every request (page views, credential submissions, scanner probes) into
+  # mirage-decoy-* in ES. Isolated from the admin portal - only outbound access is to elasticsearch.
+  decoy:
+    build: ./decoy
+    image: mirage/decoy:latest
+    container_name: mirage-decoy
+    restart: unless-stopped
+    profiles: [intelligence]
+    networks:
+      - mirage-management-net    # so caddy can reach it
+      - mirage-elk-net           # so it can index into ES
+    ports:
+      - "127.0.0.1:8090:8000"    # loopback - public access only via caddy
+    environment:
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - TZ=${TZ}
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/healthz\", timeout=3)'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Caddy - automatic HTTPS reverse proxy (Let's Encrypt)
+  caddy:
+    image: caddy:2-alpine
+    container_name: mirage-caddy
+    restart: always
+    ports:
+      - "80:80"          # HTTP (auto-redirects to HTTPS)
+      - "443:443"        # HTTPS
+      - "443:443/udp"    # HTTP/3 (QUIC)
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/sites/bridgepoint:/srv/bridgepoint:ro   # spamtrap decoy landing page
+      - caddy_data:/data       # Let's Encrypt certificates - survives container restarts
+      - caddy_config:/config   # Caddy internal config cache
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+      - SPAMTRAP_DOMAIN=${SPAMTRAP_DOMAIN:-bridgepoint.example}
+    networks:
+      - mirage-management-net
+    depends_on:
+      - portal-frontend
+      - decoy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "2"

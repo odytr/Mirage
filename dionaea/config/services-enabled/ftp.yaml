@@ -1,0 +1,9 @@
+# FTP - File Transfer Protocol (port 21)
+# Emulates a ProFTPD server. Attackers use FTP to drop malware after
+# exploiting other services. All uploaded files land in the binaries volume.
+
+- name: ftp
+  config:
+    root: "var/lib/dionaea/ftp/root"
+    response_messages:
+      welcome_msg: "220 ProFTPD 1.3.5e Server (ProFTPD) [prod-web-01]"

@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #app {
+    height: 100%;
+  }
+  body {
+    @apply bg-surface-900 text-slate-100;
+  }
+}
+
+@layer utilities {
+  /* Usernames scroll - cyan */
+  .scrollbar-accent::-webkit-scrollbar        { width: 4px; }
+  .scrollbar-accent::-webkit-scrollbar-track  { background: transparent; }
+  .scrollbar-accent::-webkit-scrollbar-thumb  { background: #0891b2; border-radius: 9999px; }
+  .scrollbar-accent::-webkit-scrollbar-thumb:hover { background: #22d3ee; }
+
+  /* Passwords scroll - orange */
+  .scrollbar-purple::-webkit-scrollbar        { width: 4px; }
+  .scrollbar-purple::-webkit-scrollbar-track  { background: transparent; }
+  .scrollbar-purple::-webkit-scrollbar-thumb  { background: #c2410c; border-radius: 9999px; }
+  .scrollbar-purple::-webkit-scrollbar-thumb:hover { background: #fb923c; }
+
+  /* Subtle blend-in scrollbar - for dashboard cards */
+  .scrollbar-subtle::-webkit-scrollbar               { width: 3px; }
+  .scrollbar-subtle::-webkit-scrollbar-track         { background: transparent; }
+  .scrollbar-subtle::-webkit-scrollbar-thumb         { background: rgba(148,163,184,0.25); border-radius: 9999px; }
+  .scrollbar-subtle::-webkit-scrollbar-thumb:hover   { background: rgba(148,163,184,0.45); }
+
+  /* Firefox */
+  .scrollbar-subtle { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.25) transparent; }
+}

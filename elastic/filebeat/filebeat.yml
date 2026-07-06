@@ -1,0 +1,66 @@
+# Filebeat configuration - Mirage Platform
+# Ships honeypot logs from shared Docker volumes → Logstash.
+# Filebeat's job is collect → tag → forward. All parsing happens in Logstash.
+
+filebeat.inputs:
+
+  - type: log
+    id: cowrie
+    enabled: true
+    paths:
+      - /logs/cowrie/*.json
+    tags: ["cowrie", "honeypot", "ssh"]
+    json.keys_under_root: true
+    json.add_error_key: true
+
+  - type: log
+    id: dionaea
+    enabled: true
+    paths:
+      - /logs/dionaea/*.json
+    tags: ["dionaea", "honeypot", "malware"]
+    json.keys_under_root: true
+    json.add_error_key: true
+
+  - type: log
+    id: honeyd
+    enabled: true
+    paths:
+      - /logs/honeyd/honeyd.log
+      - /logs/honeyd/service.log
+    tags: ["honeyd", "honeypot", "virtual"]
+
+  - type: log
+    id: mail
+    enabled: true
+    paths:
+      - /logs/mail/json/*.json
+    tags: ["mail", "honeypot", "spamtrap"]
+    json.keys_under_root: true
+    json.add_error_key: true
+
+  - type: log
+    id: zeek
+    enabled: true
+    paths:
+      - /logs/zeek/current/*.log
+    tags: ["zeek", "network"]
+
+  - type: log
+    id: suricata
+    enabled: true
+    paths:
+      - /logs/suricata/eve.json
+    tags: ["suricata", "ids"]
+    json.keys_under_root: true
+    json.add_error_key: true
+
+processors:
+  - add_host_metadata: ~
+  - add_cloud_metadata: ~
+
+# Send everything to Logstash for parsing. Index routing is done there.
+output.logstash:
+  hosts: ["logstash:5044"]
+
+logging.level: warning

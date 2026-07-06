@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}Nexus Secure Access{% endblock %}</title>
+  <meta name="description" content="Nexus Secure Access - enterprise remote access and VPN gateway. Sign in to connect to your organization's network.">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-brand">
+    <div class="topbar-logo">N</div>
+    Nexus Secure Access
+  </div>
+  <nav class="topbar-links">
+    <a href="/help">Help</a>
+    <a href="/about">About</a>
+    <a href="/contact">Contact IT</a>
+  </nav>
+</header>
+
+{% block content %}{% endblock %}
+
+<footer class="bottombar">
+  <small>&copy; 2024 Nexus Systems Inc. All rights reserved. &nbsp;|&nbsp; v4.2.1-build.20240918</small>
+  <nav class="bottombar-links">
+    <a href="/privacy">Privacy Policy</a>
+    <a href="/terms">Terms of Use</a>
+    <a href="/support">Support</a>
+  </nav>
+</footer>
+
+</body>
+</html>

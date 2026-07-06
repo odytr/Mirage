@@ -1,0 +1,4 @@
+Jan 15 03:22:11 prod-web-01 sshd[1234]: Accepted publickey for ubuntu from 10.0.0.1 port 52341 ssh2
+Jan 15 04:00:01 prod-web-01 CRON[2345]: pam_unix(cron:session): session opened for user root
+Jan 15 04:00:01 prod-web-01 CRON[2345]: pam_unix(cron:session): session closed for user root
+Jan 15 08:14:07 prod-web-01 sshd[3456]: Failed password for invalid user admin from 192.168.1.50 port 43210 ssh2

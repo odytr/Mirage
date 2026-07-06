@@ -1,0 +1,10 @@
+# MySQL - port 3306
+# Emulates a MySQL server. Captures credential spray attempts and
+# any SQL payloads sent by automated scanners and botnets.
+# information_schema is served from memory - no persistent database state.
+
+- name: mysql
+  config:
+    databases:
+      information_schema:
+        path: ":memory:"

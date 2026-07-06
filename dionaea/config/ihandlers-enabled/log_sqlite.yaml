@@ -1,0 +1,7 @@
+# SQLite incident log - structured local store of all captured events.
+# Useful for ad-hoc queries without going through Elasticsearch.
+# Stored in the binaries volume so it persists across container restarts.
+
+- name: log_sqlite
+  config:
+    dbpath: "var/lib/dionaea/dionaea.sqlite"

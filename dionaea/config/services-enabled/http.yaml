@@ -1,0 +1,22 @@
+# HTTP/HTTPS - ports 80 and 443
+# Emulates an nginx web server. Captures exploit attempts against common
+# web vulnerabilities (shellshock, php injection, path traversal, etc.).
+# The Server header matches the Cowrie SSH banner OS for a consistent identity.
+
+- name: http
+  config:
+    root: "var/lib/dionaea/http/root"
+    ports:
+      - 80
+    ssl_ports:
+      - 443
+    max_request_size: 32768   # 32 MB request cap
+    global_headers:
+      - ["Server", "nginx/1.18.0 (Ubuntu)"]
+    headers:
+      - filename_pattern: ".*\\.php"
+        headers:
+          - ["Content-Type", "text/html; charset=utf-8"]
+          - ["Content-Length", "{content_length}"]
+          - ["Connection", "{connection}"]
+          - ["X-Powered-By", "PHP/7.4.3"]

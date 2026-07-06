@@ -1,0 +1,10 @@
+# Logstash configuration - Mirage Platform
+
+http.host: "0.0.0.0"
+http.port: 9600
+
+# Pipeline configuration loaded from /usr/share/logstash/pipeline/
+path.config: /usr/share/logstash/pipeline
+
+# Elasticsearch output credentials (used in pipeline configs)
+# Passed via environment variables: ELASTIC_PASSWORD

@@ -1,0 +1,18 @@
+# VirusTotal auto-submission - submits captured binaries for AV scanning.
+# Requires a VirusTotal API key.
+#
+# HOW TO ACTIVATE:
+#   Replace the placeholder below with your key from:
+#   https://www.virustotal.com/  My Account > API Key
+#
+#   The key can also be injected via an entrypoint wrapper using envsubst,
+#   but the dinotools/dionaea image does not support env var expansion in
+#   YAML configs natively. Manual insertion is the simplest approach.
+#
+# If the key is blank or invalid, Dionaea logs a warning and continues -
+# all other capture and logging functions are unaffected.
+
+- name: virustotal
+  config:
+    apikey: ""
+    file: "var/lib/dionaea/vtcache.sqlite"

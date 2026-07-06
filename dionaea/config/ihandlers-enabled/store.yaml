@@ -1,0 +1,5 @@
+# Store handler - saves every captured malware binary to download.dir
+# (var/lib/dionaea/binaries/). Files are deduplicated by SHA-512 hash.
+# The binaries volume persists them for later analysis.
+
+- name: store

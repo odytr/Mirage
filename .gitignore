@@ -1,0 +1,39 @@
+# Secrets - never commit these
+.env
+
+*.key
+*.pem
+*.crt
+certs/
+
+# Honeypot captured data
+cowrie/downloads/
+dionaea/binaries/
+pcaps/
+logs/
+
+# Elastic data volumes
+elastic/elasticsearch/data/
+elastic/kibana/data/
+
+# Offline GeoIP database (60 MB binary; fetch with scripts/fetch_geoip.sh)
+enrichment/geoip/*.mmdb
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Frontend build artifacts
+node_modules/
+portal/frontend/dist/
+portal/frontend/.vite/
+
+# Reports output
+reports/output/
+
+# OS
+.DS_Store
+Thumbs.db

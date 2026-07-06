@@ -1,0 +1,31 @@
+# SMB - Server Message Block (port 445)
+# Impersonates a Windows 7 SP1 file server consistent with the prod-web-01 identity.
+# Targeted by EternalBlue (MS17-010), Conficker, and other worms.
+# os_type 4 = Windows 7 SP1
+
+- name: smb
+  config:
+    os_type: 4
+    native_os: Windows 7 Professional 7600
+    native_lan_manager: Windows 7 Professional 6.1
+    primary_domain: WORKGROUP
+    oem_domain_name: WORKGROUP
+    server_name: PROD-WEB-01
+    shares:
+      ADMIN$:
+        comment: Remote Admin
+        path: C:\Windows
+        type: disktree
+      C$:
+        comment: Default Share
+        path: C:\
+        type:
+          - disktree
+          - special
+      IPC$:
+        comment: Remote IPC
+        type: ipc
+      www:
+        comment: Web Root
+        path: C:\inetpub\wwwroot
+        type: disktree

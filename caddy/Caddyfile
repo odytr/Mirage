@@ -1,0 +1,131 @@
+# Mirage Platform - Caddy reverse proxy with automatic TLS
+#
+# Three public hosts:
+#   {$DOMAIN}            public decoy site         -> decoy:8000
+#   admin.{$DOMAIN}      admin portal + Kibana     -> portal-frontend:80 / kibana:5601
+#   analyst.{$DOMAIN}    analyst portal (no Kibana) -> portal-frontend:80
+#
+# admin.{$DOMAIN} is IP-allowlisted at the proxy layer: anyone not on the
+# allowlist gets a 403 before they ever see the portal login page.
+# Loopback (127.0.0.1) is included so an SSH tunnel always works as a fallback.
+#
+# analyst.{$DOMAIN} is open to any IP. Login plus a per-IP brute-force rate
+# limit (auth.py: 5 fails / 5 min) are the only barrier. Kibana is reachable at
+# /kibana and enforces its own xpack.security login on top.
+#
+# DOMAIN is set in .env. For local dev set DOMAIN=localhost and Caddy will
+# use its internal CA (no Let's Encrypt round-trip required).
+
+(security_headers) {
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+}
+
+# Optional spamtrap decoy site. A believable fake-consultancy landing page whose
+# only job is to make a trap domain look like a real business and publish
+# harvestable contact addresses. Static files only, no app, no proxy.
+# Replace this with your own trap domain, or delete the block if unused.
+{$SPAMTRAP_DOMAIN:bridgepoint.example} {
+    import security_headers
+    root * /srv/bridgepoint
+    file_server
+    encode gzip
+
+    log {
+        output stderr
+        format console
+        level INFO
+    }
+}
+
+# Public decoy site
+{$DOMAIN:localhost} {
+    import security_headers
+
+    log {
+        output stderr
+        format console
+        level INFO
+    }
+
+    reverse_proxy decoy:8000 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}
+
+# Admin portal
+admin.{$DOMAIN:localhost} {
+    import security_headers
+
+    log {
+        output stderr
+        format console
+        level INFO
+    }
+
+    # IP allowlist. Replace these with your own admin source IPs.
+    # Anyone not in this list gets a 403 and the login page stays invisible.
+    @allowed remote_ip 203.0.113.10 127.0.0.1 ::1
+    handle @allowed {
+        # Kibana proxied at /kibana to match KIBANA_EXTERNAL_URL. Kibana runs
+        # with server.basePath=/kibana so it expects the prefix in the URL.
+        handle /kibana* {
+            reverse_proxy kibana:5601 {
+                header_up X-Real-IP {remote_host}
+                header_up X-Forwarded-For {remote_host}
+                header_up X-Forwarded-Proto {scheme}
+            }
+        }
+
+        # Everything else goes to portal-frontend (nginx serves the Vue SPA
+        # and proxies /api/* to portal-backend).
+        handle {
+            reverse_proxy portal-frontend:80 {
+                header_up X-Real-IP {remote_host}
+                header_up X-Forwarded-For {remote_host}
+                header_up X-Forwarded-Proto {scheme}
+            }
+        }
+    }
+
+    # Anyone not on the allowlist gets a flat 403, no login page.
+    handle {
+        respond "Forbidden" 403
+    }
+}
+
+# Analyst portal
+analyst.{$DOMAIN:localhost} {
+    import security_headers
+
+    log {
+        output stderr
+        format console
+        level INFO
+    }
+
+    # Kibana proxied at /kibana. It enforces its own xpack.security login,
+    # so anyone reaching this URL must still authenticate to Elasticsearch.
+    handle /kibana* {
+        reverse_proxy kibana:5601 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    # Everything else goes to portal-frontend (nginx -> Vue SPA + backend API).
+    handle {
+        reverse_proxy portal-frontend:80 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+}

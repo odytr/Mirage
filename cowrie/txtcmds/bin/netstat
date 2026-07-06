@@ -1,0 +1,7 @@
+Active Internet connections (w/o servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State
+tcp        0      0 10.0.1.25:22            203.0.113.42:54321      ESTABLISHED
+tcp        0      0 10.0.1.25:80            198.51.100.10:49876     TIME_WAIT
+Active UNIX domain sockets (w/o servers)
+Proto RefCnt Flags       Type       State         I-Node   Path
+unix  2      [ ]         DGRAM                    12345    /run/systemd/journal/syslog

@@ -1,0 +1,10 @@
+# JSON event log - one JSON object per line (JSONL format).
+# Written to the mirage-dionaea-logs named volume so Filebeat can ship it
+# to Elasticsearch. flat_data flattens nested lists for ELK compatibility.
+# Path is relative to /opt/dionaea/.
+
+- name: log_json
+  config:
+    flat_data: true
+    handlers:
+      - file:///opt/dionaea/var/log/dionaea/dionaea.json

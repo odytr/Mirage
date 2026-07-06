@@ -1,0 +1,11 @@
+eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500
+        inet 10.0.1.25  netmask 255.255.255.0  broadcast 10.0.1.255
+        inet6 fe80::f816:3eff:fe12:3456  prefixlen 64  scopeid 0x20<link>
+        ether fa:16:3e:12:34:56  txqueuelen 1000  (Ethernet)
+        RX packets 8234512  bytes 9874432012 (9.8 GB)
+        TX packets 4123456  bytes 3456789012 (3.4 GB)
+
+lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
+        inet 127.0.0.1  netmask 255.0.0.0
+        inet6 ::1  prefixlen 128  scopeid 0x10<host>
+        loop  txqueuelen 1000  (Local Loopback)
